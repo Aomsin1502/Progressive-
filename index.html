@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0ea5e9">
+<title>เช็คลิสต์รายวัน จันทร์–ศุกร์ (PWA)</title>
+<style>
+  :root{
+    --bg:#f7f9fc; --card:#ffffff; --text:#111827; --muted:#6b7280;
+    --primary:#0ea5e9; --ok:#10b981; --border:#e5e7eb; --shadow:0 8px 20px rgba(0,0,0,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{background:var(--bg); color:var(--text); margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans Thai',sans-serif}
+  .wrap{max-width:760px; margin:0 auto; padding:14px}
+  h1{margin:6px 0 4px; font-size:1.25rem}
+  .muted{color:var(--muted); font-size:.95rem}
+  button{border:1px solid var(--border); background:#fff; padding:10px 14px; border-radius:12px; cursor:pointer}
+  button:hover{border-color:var(--primary)}
+
+  .tabs{display:flex; gap:8px; overflow:auto; padding:8px 0 6px}
+  .tab{flex:0 0 auto; padding:10px 14px; border:1px solid var(--border); border-radius:999px;
+       background:#fff; user-select:none; display:flex; align-items:center; gap:8px}
+  .tab[data-active="1"]{border-color:var(--primary); box-shadow:0 0 0 2px rgba(14,165,233,.14)}
+  .tab .star{font-size:16px}
+  .star.off{color:#cbd5e1}
+  .star.on{color:var(--ok)}
+  .progress{font-size:.85rem; color:var(--muted)}
+
+  .card{background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); padding:12px; margin-top:10px}
+  .card h2{margin:2px 0 8px; font-size:1.1rem}
+
+  .row{display:flex; align-items:center; justify-content:space-between; padding:12px; border:1px solid var(--border); border-radius:12px; margin:8px 0; gap:12px}
+  .row .lhs{display:flex; align-items:center; gap:12px}
+  .ttl{font-weight:600}
+  .time{font-size:.9rem; color:var(--muted)}
+
+  .toggle{position:relative; display:inline-flex; width:56px; height:32px; align-items:center; justify-content:center;}
+  .toggle input{position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer}
+  .switch{position:relative; width:56px; height:32px; background:#e5e7eb; border-radius:999px; transition:.2s}
+  .knob{position:absolute; top:3px; left:3px; width:26px; height:26px; background:#fff; border-radius:50%; box-shadow:0 1px 3px rgba(0,0,0,.2); transition:.2s}
+  .toggle input:checked + .switch{background:var(--ok)}
+  .toggle input:checked + .switch .knob{left:27px}
+
+  .actions{display:flex; gap:8px; margin-top:8px; flex-wrap:wrap}
+  .btn-ok{background:#ecfdf5; border-color:#bbf7d0}
+  .btn-warn{background:#fff7ed; border-color:#fed7aa}
+
+  .panel{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:12px; box-shadow:var(--shadow); margin-top:14px}
+  .pill{padding:6px 10px; border-radius:999px; background:#eef2ff; color:#3730a3; font-weight:600; display:inline-block; margin-right:8px}
+  .allow{display:grid; gap:8px; margin-top:8px}
+  .allow .line{display:flex; justify-content:space-between; border:1px dashed var(--border); border-radius:12px; padding:10px 12px}
+
+  .day{display:block}
+  .day[hidden]{display:none}
+
+  .warn{background:#fff7ed; border:1px solid #fed7aa; padding:8px 10px; border-radius:10px; margin-top:8px; display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>เช็คลิสต์รายวัน จันทร์–ศุกร์</h1>
+  <p class="muted">คำแนะนำ: เปิดใน Safari/Chrome ปกติ (ไม่ใช่ Private) แล้วเพิ่มลงหน้าจอโฮมเพื่อใช้งานเหมือนแอป</p>
+  <div id="storageWarn" class="warn">Safari อยู่โหมดจำกัดการเก็บข้อมูล (Private/จำกัดคุกกี้) — ระบบจะบันทึกสถานะชั่วคราวเฉพาะรอบการใช้งานนี้</div>
+
+  <div style="display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 10px">
+    <button type="button" id="btnPrint">พิมพ์ / PDF</button>
+    <button type="button" id="btnResetAll">รีเซ็ตทั้งหมด</button>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button type="button" class="tab" data-day="mon"><span class="star off" id="star-mon">☆</span> จ <span class="progress" id="prog-mon">0/0</span></button>
+    <button type="button" class="tab" data-day="tue"><span class="star off" id="star-tue">☆</span> อ <span class="progress" id="prog-tue">0/0</span></button>
+    <button type="button" class="tab" data-day="wed"><span class="star off" id="star-wed">☆</span> พ <span class="progress" id="prog-wed">0/0</span></button>
+    <button type="button" class="tab" data-day="thu"><span class="star off" id="star-thu">☆</span> พฤ <span class="progress" id="prog-thu">0/0</span></button>
+    <button type="button" class="tab" data-day="fri"><span class="star off" id="star-fri">☆</span> ศ <span class="progress" id="prog-fri">0/0</span></button>
+  </div>
+
+  <!-- Monday -->
+  <section class="card day" id="day-mon">
+    <h2>วันจันทร์</h2>
+    <div class="row"><div class="lhs"><div><div class="ttl">กลับบ้าน</div><div class="time">16:30</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="mon" data-id="home"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">เอาขยะไปทิ้ง</div><div class="time">16:30–17:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="mon" data-id="trash"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">อาบน้ำ</div><div class="time">16:30–17:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="mon" data-id="shower"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">ทำน้ำแข็ง</div><div class="time">17:00–18:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="mon" data-id="ice"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">กินข้าว</div><div class="time">17:00–18:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="mon" data-id="dinner"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">ทำการบ้าน</div><div class="time">18:00–19:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="mon" data-id="homework"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">เล่นเกม</div><div class="time">19:00–20:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="mon" data-id="game"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">นอน</div><div class="time">ก่อน 21:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="mon" data-id="sleep"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="actions">
+      <button type="button" class="btn-ok" data-action="complete" data-day="mon">ติ๊กที่เหลือทั้งหมด</button>
+      <button type="button" class="btn-warn" data-action="clear" data-day="mon">ล้างวันนี้</button>
+    </div>
+  </section>
+
+  <!-- Tuesday -->
+  <section class="card day" id="day-tue" hidden>
+    <h2>วันอังคาร</h2>
+    <div class="row"><div class="lhs"><div><div class="ttl">กลับบ้าน</div><div class="time">16:30</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="tue" data-id="home"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">อาบน้ำ</div><div class="time">16:30–17:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="tue" data-id="shower"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">ทำน้ำแข็ง</div><div class="time">17:00–18:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="tue" data-id="ice"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">กินข้าว</div><div class="time">17:00–18:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="tue" data-id="dinner"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">ทำการบ้าน</div><div class="time">18:00–19:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="tue" data-id="homework"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">เล่นเกม</div><div class="time">19:00–20:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="tue" data-id="game"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">นอน</div><div class="time">ก่อน 21:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="tue" data-id="sleep"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="actions">
+      <button type="button" class="btn-ok" data-action="complete" data-day="tue">ติ๊กที่เหลือทั้งหมด</button>
+      <button type="button" class="btn-warn" data-action="clear" data-day="tue">ล้างวันนี้</button>
+    </div>
+  </section>
+
+  <!-- Wednesday -->
+  <section class="card day" id="day-wed" hidden>
+    <h2>วันพุธ</h2>
+    <div class="row"><div class="lhs"><div><div class="ttl">กลับบ้าน</div><div class="time">16:30</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="wed" data-id="home"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">เอาขยะไปทิ้ง</div><div class="time">16:30–17:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="wed" data-id="trash"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">อาบน้ำ</div><div class="time">16:30–17:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="wed" data-id="shower"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">ทำน้ำแข็ง</div><div class="time">17:00–18:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="wed" data-id="ice"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">กินข้าว</div><div class="time">17:00–18:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="wed" data-id="dinner"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">ทำการบ้าน</div><div class="time">18:00–19:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="wed" data-id="homework"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">เล่นเกม</div><div class="time">19:00–20:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="wed" data-id="game"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">นอน</div><div class="time">ก่อน 21:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="wed" data-id="sleep"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="actions">
+      <button type="button" class="btn-ok" data-action="complete" data-day="wed">ติ๊กที่เหลือทั้งหมด</button>
+      <button type="button" class="btn-warn" data-action="clear" data-day="wed">ล้างวันนี้</button>
+    </div>
+  </section>
+
+  <!-- Thursday -->
+  <section class="card day" id="day-thu" hidden>
+    <h2>วันพฤหัสบดี</h2>
+    <div class="row"><div class="lhs"><div><div class="ttl">กลับบ้าน</div><div class="time">16:30</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="thu" data-id="home"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">อาบน้ำ</div><div class="time">16:30–17:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="thu" data-id="shower"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">ทำน้ำแข็ง</div><div class="time">17:00–18:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="thu" data-id="ice"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">กินข้าว</div><div class="time">17:00–18:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="thu" data-id="dinner"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">ทำการบ้าน</div><div class="time">18:00–19:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="thu" data-id="homework"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">เล่นเกม</div><div class="time">19:00–20:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="thu" data-id="game"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">นอน</div><div class="time">ก่อน 21:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="thu" data-id="sleep"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="actions">
+      <button type="button" class="btn-ok" data-action="complete" data-day="thu">ติ๊กที่เหลือทั้งหมด</button>
+      <button type="button" class="btn-warn" data-action="clear" data-day="thu">ล้างวันนี้</button>
+    </div>
+  </section>
+
+  <!-- Friday -->
+  <section class="card day" id="day-fri" hidden>
+    <h2>วันศุกร์</h2>
+    <div class="row"><div class="lhs"><div><div class="ttl">กลับบ้าน</div><div class="time">16:30</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="fri" data-id="home"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">เอาขยะไปทิ้ง</div><div class="time">16:30–17:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="fri" data-id="trash"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">อาบน้ำ</div><div class="time">16:30–17:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="fri" data-id="shower"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">ทำน้ำแข็ง</div><div class="time">17:00–18:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="fri" data-id="ice"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">กินข้าว</div><div class="time">17:00–18:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="fri" data-id="dinner"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">ทำการบ้าน</div><div class="time">18:00–19:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="fri" data-id="homework"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">เล่นเกม</div><div class="time">19:00–20:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="fri" data-id="game"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="row"><div class="lhs"><div><div class="ttl">นอน</div><div class="time">ก่อน 21:00</div></div></div>
+      <label class="toggle"><input type="checkbox" data-day="fri" data-id="sleep"><span class="switch"><span class="knob"></span></span></label></div>
+    <div class="actions">
+      <button type="button" class="btn-ok" data-action="complete" data-day="fri">ติ๊กที่เหลือทั้งหมด</button>
+      <button type="button" class="btn-warn" data-action="clear" data-day="fri">ล้างวันนี้</button>
+    </div>
+  </section>
+
+  <div class="panel" style="margin-bottom:20px">
+    <div class="pill">ดาวที่ได้รับ (จ–ศ): <span id="totalStars">0</span> / 5</div>
+    <div class="pill" id="statusLabel">สถานะ: ยังไม่ครบ</div>
+    <div class="allow" style="margin-top:8px">
+      <div class="line"><div>สิทธิ์เล่นเกมวันเสาร์</div><div id="satTime">0 นาที</div></div>
+      <div class="line"><div>สิทธิ์เล่นเกมวันอาทิตย์</div><div id="sunTime">0 นาที</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Storage shim for Private mode
+let store;
+try {
+  const t = "__test__" + Math.random();
+  localStorage.setItem(t,"1"); localStorage.removeItem(t);
+  store = localStorage;
+} catch(e){
+  document.getElementById('storageWarn').style.display = 'block';
+  const mem = new Map();
+  store = {
+    getItem:k => mem.has(k) ? mem.get(k) : null,
+    setItem:(k,v)=>{ mem.set(k,String(v)); },
+    removeItem:k => { mem.delete(k); }
+  };
+}
+
+(function(){
+  const days = ["mon","tue","wed","thu","fri"];
+  const STORAGE_PREFIX = "wkchk-";
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const key = (d,id)=> `${STORAGE_PREFIX}${d}-${id}`;
+
+  function guessToday(){
+    const w = new Date().getDay();
+    return w===1?"mon":w===2?"tue":w===3?"wed":w===4?"thu":w===5?"fri":"mon";
+  }
+
+  // Initialize
+  $$('input[type="checkbox"][data-day]').forEach(cb=>{
+    const k = key(cb.dataset.day, cb.dataset.id);
+    cb.checked = store.getItem(k)==="1";
+    cb.addEventListener('change', ()=>{
+      cb.checked ? store.setItem(k,"1") : store.removeItem(k);
+      updateDay(cb.dataset.day);
+      updateWeekly();
+    }, {passive:true});
+  });
+
+  // Action buttons (bind directly)
+  $$('button[data-action]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const day = btn.dataset.day;
+      const cbs = $$(`input[type="checkbox"][data-day="${day}"]`);
+      if(btn.dataset.action==="complete"){
+        cbs.forEach(cb=>{ cb.checked = true; store.setItem(key(day,cb.dataset.id),"1"); });
+      }else if(btn.dataset.action==="clear"){
+        cbs.forEach(cb=>{ cb.checked = false; store.removeItem(key(day,cb.dataset.id)); });
+      }
+      updateDay(day); updateWeekly();
+    });
+  });
+
+  // Tabs (bind click + touchend)
+  $$('#tabs .tab').forEach(t=>{
+    const go = ()=> setActive(t.dataset.day);
+    t.addEventListener('click', go);
+    t.addEventListener('touchend', (e)=>{ e.preventDefault(); go(); }, {passive:false});
+  });
+
+  // Reset / Print
+  $('#btnResetAll').addEventListener('click', ()=>{
+    if(!confirm("รีเซ็ตเช็คทั้งหมดของทั้งสัปดาห์?")) return;
+    $$('input[type="checkbox"][data-day]').forEach(cb=>{
+      cb.checked=false; store.removeItem(key(cb.dataset.day, cb.dataset.id));
+    });
+    days.forEach(updateDay);
+    updateWeekly();
+  });
+  $('#btnPrint').addEventListener('click', ()=>window.print());
+
+  function setActive(day){
+    $$('#tabs .tab').forEach(t=> t.dataset.active = (t.dataset.day===day ? "1":"0"));
+    days.forEach(d=>{
+      const el = $('#day-'+d);
+      if(el) el.hidden = (d!==day);
+    });
+  }
+
+  function updateDay(day){
+    const cbs = $$(`input[type="checkbox"][data-day="${day}"]`);
+    const done = cbs.filter(c=>c.checked).length;
+    const total = cbs.length;
+    const prog = $(`#prog-${day}`); if(prog) prog.textContent = `${done}/${total}`;
+    const star = $(`#star-${day}`);
+    if(star){
+      if(total>0 && done===total){ star.textContent = "★"; star.classList.add('on'); star.classList.remove('off'); }
+      else { star.textContent = "☆"; star.classList.add('off'); star.classList.remove('on'); }
+    }
+  }
+
+  function updateWeekly(){
+    const total = days.reduce((acc,d)=> acc + ($(`#star-${d}`)?.textContent==="★" ? 1 : 0), 0);
+    $('#totalStars').textContent = String(total);
+    let sat=0, sun=0, label="";
+    switch(total){
+      case 5: sat=120; sun=60; label="เยี่ยมมาก! ครบทุกวัน"; break;
+      case 4: sat=48;  sun=0;  label="ดีมาก! ขาดไป 1 วัน"; break;
+      case 3: sat=36;  sun=0;  label="ทำได้ดี ปรับอีกนิด"; break;
+      case 2: sat=24;  sun=0;  label="พยายามอีกหน่อย"; break;
+      case 1: sat=12;  sun=0;  label="เริ่มต้นได้ ลองเพิ่ม"; break;
+      default: sat=0;  sun=0;  label="ยังไม่ผ่านเงื่อนไข";
+    }
+    $('#statusLabel').textContent = `สถานะ: ${label}`;
+    $('#satTime').textContent = sat ? `${sat} นาที` : "ไม่ได้เล่น";
+    $('#sunTime').textContent = sun ? `${sun} นาที` : "ไม่ได้เล่น";
+  }
+
+  // Boot
+  const today = guessToday();
+  ['mon','tue','wed','thu','fri'].forEach(updateDay);
+  updateWeekly();
+  setActive(today);
+
+  // Register SW
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('./sw.js');
+  }
+})();
+</script>
+</body>
+</html>
